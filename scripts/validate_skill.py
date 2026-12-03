@@ -32,14 +32,24 @@ def _parse_frontmatter(text: str) -> dict[str, str]:
         raise ValueError("skill.md must start with a '---' frontmatter delimiter")
 
     fields: dict[str, str] = {}
+    key = ""
     closed = False
     for line in lines[1:]:
         if line.strip() == "---":
             closed = True
             break
+        if key and line[:1] in (" ", "	") and line.strip():
+            # Indented line: continues the previous value (YAML `>` / `|` block
+            # or a wrapped plain scalar). Drop a leading block indicator.
+            prev = fields[key]
+            if prev[:1] in (">", "|"):
+                prev = ""
+            fields[key] = f"{prev} {line.strip()}".strip()
+            continue
         if ":" in line:
             key, _, value = line.partition(":")
-            fields[key.strip()] = value.strip()
+            key = key.strip()
+            fields[key] = value.strip()
 
     if not closed:
         raise ValueError("frontmatter block is not closed with a second '---'")
